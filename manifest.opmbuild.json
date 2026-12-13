@@ -1,0 +1,4 @@
+{
+  "extra_files": ["resources/logo.svg","dist/notice.js"],
+  "PACKINFO": { "enable": true }
+}

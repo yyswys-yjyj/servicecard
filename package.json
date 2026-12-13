@@ -1,0 +1,11 @@
+{
+  "scripts": {
+    "build": "opm build"
+  },
+  "devDependencies": {
+    "@serveryyswys/opm": "latest",
+    "@serveryyswys/node.operit": "latest"
+  },
+  "name": "servicecard",
+  "private": true
+}
