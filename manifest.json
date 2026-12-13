@@ -3,6 +3,7 @@
   "toolpkg_id": "com.operit.servicecard",
   "version": "1.0.0",
   "main": "dist/main.js",
+  "license":"MIT",
   "display_name": {
     "zh": "服务卡片",
     "en": "Service Card"

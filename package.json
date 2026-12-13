@@ -7,5 +7,6 @@
     "@serveryyswys/node.operit": "latest"
   },
   "name": "servicecard",
+  "license":"MIT",
   "private": true
 }

@@ -1,5 +1,8 @@
 /// <reference path="../types/index.d.ts" />
 
+// SPDX-FileCopyrightText: 2026 yyswys-yjyj serveryyswys contributors
+// SPDX-License-Identifier: MIT
+
 const serviceCardModule = require("./ui/servicecard.ui.js");
 const ServiceCardScreen = serviceCardModule.default || serviceCardModule.ServiceCardScreen;
 
