@@ -66,7 +66,6 @@ export default function ServiceCardScreen(arg1: any, arg2?: any): any {
 function renderChatBubbleCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
   
-  // 兼容单条消息的旧格式
   let messages = data.messages;
   if (!messages && data.text) {
     messages = [{
@@ -121,7 +120,6 @@ function renderChatBubbleCard(ctx: any, data: any): any {
 
   return ctx.UI.Card({
     modifier: ctx.Modifier.fillMaxWidth().padding(12),
-    // 外框加一个极浅的背景，让它看起来像一块“聊天屏幕”
     containerColor: c.surface,
     shape: { type: "rounded", cornerRadius: 16 },
     border: { width: 1, color: c.outlineVariant }
@@ -224,7 +222,7 @@ function renderAffectionCard(ctx: any, data: any): any {
 function renderMonologueCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
   return ctx.UI.Column({
-    modifier: ctx.Modifier.fillMaxWidth().padding(24), // 加大边距，营造呼吸感
+    modifier: ctx.Modifier.fillMaxWidth().padding(24),
     horizontalAlignment: "center"
   }, [
     ctx.UI.Icon({ name: "format_quote", tint: c.outlineVariant, size: 32 }),

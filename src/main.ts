@@ -30,7 +30,6 @@ exports.onServiceCardRender = function(event: any) {
   const m = xmlContent.match(/<servicecard[^>]*>([\s\S]*?)<\/servicecard>/i);
   if (m) inner = m[1].trim();
 
-  // 【修复 1】清洗 AI 可能生成的 Markdown 代码块
   inner = inner.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
 
   let data: any = null;
@@ -57,7 +56,6 @@ exports.onServiceCardRender = function(event: any) {
         _fingerprint: fp 
       },
       memo: { fingerprint: fp },
-      // 【修复 2】把数据强塞进 moduleSpec，这是 v2 中最稳定的传参方式
       moduleSpec: { 
         id: "servicecard_" + fp, 
         runtime: "compose_dsl",
