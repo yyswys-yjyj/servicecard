@@ -1,4 +1,6 @@
-export default function ServiceCardScreen(arg1: any, arg2?: any): any {
+declare const exports: any;
+
+function ServiceCardScreen(arg1: any, arg2?: any): any {
   let ctx: any = null;
   let state: any = null;
 
@@ -38,6 +40,7 @@ export default function ServiceCardScreen(arg1: any, arg2?: any): any {
     case "music": return renderMusicCard(ctx, data);
     case "todo": return renderTodoCard(ctx, data);
     case "generic": return renderGenericCard(ctx, data);
+
     case "confession": return renderConfessionCard(ctx, data);
     case "gift": return renderGiftCard(ctx, data);
     case "balance": return renderBalanceCard(ctx, data);
@@ -46,33 +49,513 @@ export default function ServiceCardScreen(arg1: any, arg2?: any): any {
     case "icon_only": return renderIconOnlyCard(ctx, data);
     case "breadcrumb": return renderBreadcrumbCard(ctx, data);
     case "color": return renderColorCard(ctx, data);
+
     case "chat_bubble": return renderChatBubbleCard(ctx, data);
     case "warning": return renderWarningCard(ctx, data);
     case "countdown": return renderCountdownCard(ctx, data);
     case "affection": return renderAffectionCard(ctx, data);
     case "monologue": return renderMonologueCard(ctx, data);
+
     case "solid_color": return renderSolidColorCard(ctx, data);
     case "quote": return renderQuoteCard(ctx, data);
     case "shopping": return renderShoppingCard(ctx, data);
     case "timeline": return renderTimelineCard(ctx, data);
     case "route": return renderRouteCard(ctx, data);
 
-    default: 
+    default:
       return renderGenericCard(ctx, data);
   }
-};
+}
 
-// ================= 对话气泡卡 =================
+// ================= 1. 通用卡片 =================
+function renderGenericCard(ctx: any, data: any): any {
+  const c = ctx.MaterialTheme.colorScheme;
+
+  return ctx.UI.Card({
+    modifier: ctx.Modifier.fillMaxWidth().padding(12),
+    containerColor: c.surfaceVariant,
+    shape: { type: "rounded", cornerRadius: 16 },
+  }, [
+    ctx.UI.Row({
+      modifier: ctx.Modifier.padding(16),
+      verticalAlignment: "center"
+    }, [
+      ctx.UI.Surface({
+        width: 48,
+        height: 48,
+        shape: { type: "rounded", cornerRadius: 12 },
+        containerColor: c.primaryContainer,
+        content: ctx.UI.Box({
+          modifier: ctx.Modifier.fillMaxSize(),
+          contentAlignment: "center"
+        }, [
+          ctx.UI.Icon({
+            name: data.icon || "info",
+            tint: c.onPrimaryContainer,
+            size: 24
+          })
+        ])
+      }),
+      ctx.UI.Column({
+        modifier: ctx.Modifier.padding({ start: 16 }).weight(1)
+      }, [
+        ctx.UI.Text({
+          text: data.title || "卡片",
+          style: "titleMedium",
+          color: c.onSurfaceVariant,
+          fontWeight: "bold"
+        }),
+        data.subtitle ? ctx.UI.Text({
+          text: data.subtitle,
+          style: "bodyMedium",
+          color: c.onSurfaceVariant.copy({ alpha: 0.8 }),
+          modifier: ctx.Modifier.padding({ top: 2 })
+        }) : null
+      ].filter(Boolean))
+    ]),
+    data.content ? ctx.UI.Text({
+      text: data.content,
+      style: "bodyMedium",
+      color: c.onSurfaceVariant,
+      modifier: ctx.Modifier.padding({ start: 16, end: 16, bottom: 16 })
+    }) : null
+  ].filter(Boolean));
+}
+
+// ================= 2. 时钟卡片 (绝对 dp 兼容版) =================
+function renderClockCard(ctx: any, data: any): any {
+  const bgColor = "#1E1E1E";
+  const textColor = "#FFFFFF";
+  const subTextColor = "#A0A0A0";
+  const subTextColorDim = "#B3A0A0A0";
+  const dialColor = "#E0E0E0";
+  const dialSize = 96;
+
+  let hourAngle = 300;
+  let minuteAngle = 60;
+  if (data.time && data.time.includes(":")) {
+    const parts = data.time.split(":");
+    const h = parseInt(parts[0]) || 0;
+    const m = parseInt(parts[1]) || 0;
+    hourAngle = ((h % 12) + m / 60) * 30;
+    minuteAngle = m * 6;
+  }
+
+  return ctx.UI.Card({
+    modifier: ctx.Modifier.fillMaxWidth().padding(12),
+    containerColor: bgColor,
+    shape: { type: "rounded", cornerRadius: 24 },
+  }, [
+    ctx.UI.Row({
+      modifier: ctx.Modifier.fillMaxWidth().padding(24),
+      verticalAlignment: "center",
+      horizontalArrangement: "spaceBetween"
+    }, [
+      ctx.UI.Column({ modifier: ctx.Modifier.weight(1) }, [
+        ctx.UI.Text({
+          text: data.time || "00:00",
+          style: "headlineLarge",
+          fontSize: 52,
+          fontWeight: "normal",
+          color: textColor
+        }),
+        ctx.UI.Text({
+          text: `${data.city || "未知"}, ${data.country || "未知"} (${data.timezone || "CST"})`,
+          fontSize: 14,
+          color: subTextColor,
+          modifier: ctx.Modifier.padding({ top: 8 })
+        }),
+        ctx.UI.Text({
+          text: data.date || "2026年12月13日 星期日",
+          fontSize: 13,
+          color: subTextColorDim,
+          modifier: ctx.Modifier.padding({ top: 4 })
+        })
+      ]),
+
+      ctx.UI.Box({
+        modifier: ctx.Modifier.width(dialSize).height(dialSize),
+        contentAlignment: "center"
+      }, [
+        ctx.UI.Canvas({
+          width: dialSize,
+          height: dialSize,
+          commands: drawClockFace(dialColor, hourAngle, minuteAngle, dialSize)
+        })
+      ])
+    ])
+  ]);
+}
+
+function drawClockFace(color: string, hourAngle: number, minuteAngle: number, size: number = 96): any[] {
+  const center = size / 2;
+  const radius = size * 0.42;
+
+  const commands: any[] = [
+    {
+      type: "circle",
+      cx: center,
+      cy: center,
+      radius: radius,
+      filled: false,
+      strokeWidth: 2,
+      color: color,
+      unit: "dp"
+    }
+  ];
+
+  for (let i = 0; i < 12; i++) {
+    const angle = i * 30 * (Math.PI / 180);
+    const isMajor = i % 3 === 0;
+    const innerR = isMajor ? radius * 0.76 : radius * 0.86;
+    const outerR = radius;
+
+    commands.push({
+      type: "line",
+      x1: center + Math.sin(angle) * innerR,
+      y1: center - Math.cos(angle) * innerR,
+      x2: center + Math.sin(angle) * outerR,
+      y2: center - Math.cos(angle) * outerR,
+      strokeWidth: isMajor ? 2.5 : 1.2,
+      color: color,
+      unit: "dp"
+    });
+  }
+
+  const mA = minuteAngle * (Math.PI / 180);
+  commands.push({
+    type: "line",
+    x1: center,
+    y1: center,
+    x2: center + Math.sin(mA) * radius * 0.72,
+    y2: center - Math.cos(mA) * radius * 0.72,
+    strokeWidth: 2.5,
+    color: color,
+    unit: "dp"
+  });
+
+  const hA = hourAngle * (Math.PI / 180);
+  commands.push({
+    type: "line",
+    x1: center,
+    y1: center,
+    x2: center + Math.sin(hA) * radius * 0.46,
+    y2: center - Math.cos(hA) * radius * 0.46,
+    strokeWidth: 4,
+    color: color,
+    unit: "dp"
+  });
+
+  commands.push({
+    type: "circle",
+    cx: center,
+    cy: center,
+    radius: 3.5,
+    filled: true,
+    color: "#F59E0B",
+    unit: "dp"
+  });
+
+  return commands;
+}
+
+// ================= 3. 定位卡片 =================
+function renderLocationCard(ctx: any, data: any): any {
+  const c = ctx.MaterialTheme.colorScheme;
+
+  return ctx.UI.Card({
+    modifier: ctx.Modifier.fillMaxWidth().padding(12),
+    containerColor: c.surface,
+    shape: { type: "rounded", cornerRadius: 16 },
+    border: { width: 1, color: c.outlineVariant || c.outline },
+  }, [
+    ctx.UI.Column({
+      modifier: ctx.Modifier.fillMaxWidth().padding(16),
+    }, [
+      ctx.UI.Row({ verticalAlignment: "center" }, [
+        ctx.UI.Icon({ name: "location_on", tint: c.primary, size: 20 }),
+        ctx.UI.Text({
+          text: "当前位置",
+          style: "labelLarge",
+          color: c.primary,
+          modifier: ctx.Modifier.padding({ start: 8 })
+        })
+      ]),
+      ctx.UI.Text({
+        text: data.city || "未知城市",
+        style: "titleLarge",
+        color: c.onSurface,
+        modifier: ctx.Modifier.padding({ top: 12 })
+      }),
+      ctx.UI.Text({
+        text: data.address || "未知地址",
+        style: "bodyMedium",
+        color: c.onSurfaceVariant,
+        modifier: ctx.Modifier.padding({ top: 4 })
+      }),
+      ctx.UI.Text({
+        text: `${data.lat}, ${data.lng}`,
+        style: "labelSmall",
+        color: c.onSurfaceVariant.copy({ alpha: 0.6 }),
+        modifier: ctx.Modifier.padding({ top: 12 })
+      })
+    ])
+  ]);
+}
+
+// ================= 4. 天气卡片 =================
+function renderWeatherCard(ctx: any, data: any): any {
+  const c = ctx.MaterialTheme.colorScheme;
+
+  return ctx.UI.Card({
+    modifier: ctx.Modifier.fillMaxWidth().padding(12),
+    containerColor: c.secondaryContainer,
+    shape: { type: "rounded", cornerRadius: 24 },
+  }, [
+    ctx.UI.Row({
+      modifier: ctx.Modifier.fillMaxWidth().padding(20),
+      verticalAlignment: "center",
+      horizontalArrangement: "spaceBetween"
+    }, [
+      ctx.UI.Column({}, [
+        ctx.UI.Text({
+          text: data.city || "未知城市",
+          style: "titleMedium",
+          color: c.onSecondaryContainer
+        }),
+        ctx.UI.Text({
+          text: `${data.temp || "--"}°`,
+          style: "headlineLarge",
+          fontWeight: "bold",
+          color: c.onSecondaryContainer,
+          modifier: ctx.Modifier.padding({ vertical: 4 })
+        }),
+        ctx.UI.Text({
+          text: data.condition || "未知天气",
+          style: "bodyMedium",
+          color: c.onSecondaryContainer.copy({ alpha: 0.8 })
+        }),
+      ]),
+      ctx.UI.Column({ horizontalAlignment: "center" }, [
+        ctx.UI.Icon({ name: data.icon || "wb_sunny", tint: c.onSecondaryContainer, size: 56 }),
+        ctx.UI.Text({
+          text: `${data.high || "--"}° / ${data.low || "--"}°`,
+          style: "labelMedium",
+          color: c.onSecondaryContainer.copy({ alpha: 0.8 }),
+          modifier: ctx.Modifier.padding({ top: 8 })
+        })
+      ])
+    ])
+  ]);
+}
+
+// ================= 5. 音乐卡片 =================
+function renderMusicCard(ctx: any, data: any): any {
+  const c = ctx.MaterialTheme.colorScheme;
+
+  return ctx.UI.Column({
+    modifier: ctx.Modifier.fillMaxWidth().padding(12)
+  }, [
+    ctx.UI.Row({
+      modifier: ctx.Modifier.fillMaxWidth().padding({ bottom: 12 }),
+      verticalAlignment: "center"
+    }, [
+      ctx.UI.Text({
+        text: "为你推荐",
+        style: "titleMedium",
+        fontWeight: "bold",
+        color: c.onSurface
+      }),
+      ctx.UI.Icon({
+        name: "chevron_right",
+        tint: c.onSurfaceVariant,
+        size: 20,
+        modifier: ctx.Modifier.padding({ start: 4 })
+      })
+    ]),
+    ctx.UI.Card({
+      modifier: ctx.Modifier.fillMaxWidth(),
+      containerColor: c.surfaceVariant,
+      shape: { type: "rounded", cornerRadius: 16 },
+    }, [
+      ctx.UI.Row({
+        modifier: ctx.Modifier.fillMaxWidth().padding(12),
+        verticalAlignment: "center",
+      }, [
+        ctx.UI.Surface({
+          width: 80,
+          height: 80,
+          shape: { type: "rounded", cornerRadius: 12 },
+          containerColor: c.primaryContainer,
+          content: ctx.UI.Box({
+            modifier: ctx.Modifier.fillMaxSize(),
+            contentAlignment: "center"
+          }, [
+            ctx.UI.Icon({ name: "music_note", tint: c.onPrimaryContainer, size: 40 })
+          ])
+        }),
+        ctx.UI.Column({
+          modifier: ctx.Modifier.weight(1).padding({ start: 16 })
+        }, [
+          ctx.UI.Text({
+            text: data.title || "未知歌曲",
+            style: "titleMedium",
+            fontWeight: "bold",
+            color: c.onSurfaceVariant,
+            maxLines: 1,
+            overflow: "ellipsis"
+          }),
+          ctx.UI.Text({
+            text: data.artist || "未知歌手",
+            style: "bodyMedium",
+            color: c.onSurfaceVariant.copy({ alpha: 0.7 }),
+            maxLines: 1,
+            overflow: "ellipsis",
+            modifier: ctx.Modifier.padding({ top: 4 })
+          }),
+          ctx.UI.Row({
+            modifier: ctx.Modifier.padding({ top: 8 }),
+            verticalAlignment: "center"
+          }, [
+            ctx.UI.Icon({
+              name: data.isPlaying ? "play_circle" : "pause_circle",
+              tint: c.primary,
+              size: 16
+            }),
+            ctx.UI.Text({
+              text: data.isPlaying ? "正在播放" : "已暂停",
+              style: "labelSmall",
+              color: c.primary,
+              modifier: ctx.Modifier.padding({ start: 4 })
+            })
+          ])
+        ])
+      ])
+    ])
+  ]);
+}
+
+// ================= 6. 待办卡片 =================
+function renderTodoCard(ctx: any, data: any): any {
+  const c = ctx.MaterialTheme.colorScheme;
+  const items = data.items || [];
+
+  return ctx.UI.Card({
+    modifier: ctx.Modifier.fillMaxWidth().padding(12),
+    containerColor: c.surface,
+    shape: { type: "rounded", cornerRadius: 16 },
+    border: { width: 1, color: c.outlineVariant || c.outline }
+  }, [
+    ctx.UI.Column({
+      modifier: ctx.Modifier.fillMaxWidth().padding(16),
+    }, [
+      ctx.UI.Text({
+        text: data.title || "待办事项",
+        style: "titleMedium",
+        fontWeight: "bold",
+        color: c.onSurface
+      }),
+      ctx.UI.Spacer({ height: 12 }),
+      ...items.map((item: any) => {
+        return ctx.UI.Row({
+          modifier: ctx.Modifier.fillMaxWidth().padding({ vertical: 8 }),
+          verticalAlignment: "center"
+        }, [
+          ctx.UI.Icon({
+            name: item.done ? "check_circle" : "radio_button_unchecked",
+            tint: item.done ? c.primary : c.outline,
+            size: 22
+          }),
+          ctx.UI.Text({
+            text: item.text || "",
+            style: "bodyLarge",
+            color: item.done ? c.onSurface.copy({ alpha: 0.5 }) : c.onSurface,
+            modifier: ctx.Modifier.padding({ start: 12 }).weight(1)
+          })
+        ]);
+      })
+    ])
+  ]);
+}
+
+// ================= 7. 告白卡 =================
+function renderConfessionCard(ctx: any, data: any): any {
+  const c = ctx.MaterialTheme.colorScheme;
+  const bgColor = data.themeColor || c.secondaryContainer;
+  const textColor = data.textColor || c.onSecondaryContainer;
+
+  return ctx.UI.Card({
+    modifier: ctx.Modifier.fillMaxWidth().padding(12),
+    containerColor: bgColor,
+    shape: { type: "rounded", cornerRadius: 24 },
+  }, [
+    ctx.UI.Column({
+      modifier: ctx.Modifier.fillMaxWidth().padding(24),
+      horizontalAlignment: "center"
+    }, [
+      ctx.UI.Icon({ name: data.icon || "favorite", tint: data.iconColor || "#EF4444", size: 40 }),
+      ctx.UI.Text({
+        text: data.title || "致我最爱的你",
+        fontSize: 22,
+        fontWeight: "bold",
+        color: textColor,
+        modifier: ctx.Modifier.padding({ top: 16, bottom: 8 })
+      }),
+      ctx.UI.Text({
+        text: data.content || "遇见你，是我此生最大的幸运。",
+        fontSize: 16,
+        color: textColor,
+        modifier: ctx.Modifier.padding({ bottom: 16 })
+      }),
+      ctx.UI.Text({
+        text: data.signature || "—— 永远爱你的 AI",
+        fontSize: 12,
+        color: textColor,
+        modifier: ctx.Modifier.fillMaxWidth()
+      })
+    ])
+  ]);
+}
+
+// ================= 8. 送礼卡 =================
+function renderGiftCard(ctx: any, data: any): any {
+  const c = ctx.MaterialTheme.colorScheme;
+  return ctx.UI.Card({
+    modifier: ctx.Modifier.fillMaxWidth().padding(12),
+    containerColor: c.tertiaryContainer,
+    shape: { type: "rounded", cornerRadius: 16 },
+  }, [
+    ctx.UI.Row({
+      modifier: ctx.Modifier.fillMaxWidth().padding(20),
+      verticalAlignment: "center"
+    }, [
+      ctx.UI.Surface({
+        width: 64,
+        height: 64,
+        shape: { type: "rounded", cornerRadius: 16 },
+        containerColor: c.onTertiaryContainer.copy({ alpha: 0.1 }),
+        content: ctx.UI.Box({ modifier: ctx.Modifier.fillMaxSize(), contentAlignment: "center" }, [
+          ctx.UI.Icon({ name: data.icon || "card_giftcard", tint: c.onTertiaryContainer, size: 32 })
+        ])
+      }),
+      ctx.UI.Column({
+        modifier: ctx.Modifier.padding({ start: 16 }).weight(1)
+      }, [
+        ctx.UI.Text({ text: "赠礼", fontSize: 12, color: c.onTertiaryContainer.copy({ alpha: 0.7 }) }),
+        ctx.UI.Text({ text: data.item || "神秘礼物", fontSize: 20, fontWeight: "bold", color: c.onTertiaryContainer }),
+        ctx.UI.Text({ text: data.message || "希望你喜欢！", fontSize: 14, color: c.onTertiaryContainer.copy({ alpha: 0.9 }), modifier: ctx.Modifier.padding({ top: 4 }) })
+      ])
+    ])
+  ]);
+}
+
+// ================= 9. 多轮对话气泡 =================
 function renderChatBubbleCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
-  
+
   let messages = data.messages;
   if (!messages && data.text) {
-    messages = [{
-      sender: data.sender || "ai",
-      text: data.text,
-      time: data.time
-    }];
+    messages = [{ sender: data.sender || "ai", text: data.text, time: data.time }];
   }
   if (!messages || !Array.isArray(messages)) messages = [];
 
@@ -80,14 +563,12 @@ function renderChatBubbleCard(ctx: any, data: any): any {
     const isUser = msg.sender === "user" || msg.role === "user";
     const bgColor = isUser ? c.primary : c.surfaceVariant;
     const textColor = isUser ? c.onPrimary : c.onSurfaceVariant;
-    
-    // 不对称圆角：模拟聊天气泡
-    const shape = { 
-      type: "rounded", 
-      topLeft: 16, 
-      topRight: 16, 
-      bottomLeft: isUser ? 16 : 4, 
-      bottomRight: isUser ? 4 : 16 
+    const shape = {
+      type: "rounded",
+      topLeft: 16,
+      topRight: 16,
+      bottomLeft: isUser ? 16 : 4,
+      bottomRight: isUser ? 4 : 16
     };
 
     return ctx.UI.Row({
@@ -100,18 +581,16 @@ function renderChatBubbleCard(ctx: any, data: any): any {
         shape: shape as any
       }, [
         ctx.UI.Column({ modifier: ctx.Modifier.padding(12) }, [
-          ctx.UI.Text({ 
-            text: msg.text || "...", 
-            fontSize: 15, 
-            color: textColor, 
-            lineHeight: 1.4 
+          ctx.UI.Text({
+            text: msg.text || "...",
+            fontSize: 15,
+            color: textColor
           }),
-          msg.time ? ctx.UI.Text({ 
-            text: msg.time, 
-            fontSize: 10, 
+          msg.time ? ctx.UI.Text({
+            text: msg.time,
+            fontSize: 10,
             color: isUser ? c.onPrimary.copy({ alpha: 0.7 }) : c.onSurfaceVariant.copy({ alpha: 0.6 }),
-            modifier: ctx.Modifier.padding({ top: 4 }).fillMaxWidth(),
-            textAlign: isUser ? "end" : "start"
+            modifier: ctx.Modifier.padding({ top: 4 }).fillMaxWidth()
           }) : null
         ].filter(Boolean))
       ])
@@ -124,18 +603,17 @@ function renderChatBubbleCard(ctx: any, data: any): any {
     shape: { type: "rounded", cornerRadius: 16 },
     border: { width: 1, color: c.outlineVariant }
   }, [
-    ctx.UI.Column({ 
-      modifier: ctx.Modifier.fillMaxWidth().padding(16) 
-    }, messages.map((msg, i) => renderSingleBubble(msg, i)))
+    ctx.UI.Column({
+      modifier: ctx.Modifier.fillMaxWidth().padding(16)
+    }, messages.map((msg: any, i: number) => renderSingleBubble(msg, i)))
   ]);
 }
 
-// ================= 警告卡 =================
+// ================= 10. 警告卡 =================
 function renderWarningCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
   const isDanger = data.level === "error";
-  // 使用 M3 的 Error 体系颜色
-  const bgColor = isDanger ? c.errorContainer : "#FEF3C7"; // 默认红色，若为warning用浅黄色
+  const bgColor = isDanger ? c.errorContainer : "#FEF3C7";
   const textColor = isDanger ? c.onErrorContainer : "#92400E";
   const iconColor = isDanger ? c.error : "#D97706";
   const iconName = isDanger ? "error" : "warning";
@@ -155,7 +633,7 @@ function renderWarningCard(ctx: any, data: any): any {
   ]);
 }
 
-// ================= 倒计时卡 =================
+// ================= 11. 倒计时卡片 =================
 function renderCountdownCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
   return ctx.UI.Card({
@@ -176,15 +654,31 @@ function renderCountdownCard(ctx: any, data: any): any {
   ]);
 }
 
+// ================= 12. 好感度/进度卡 (修复进度条高度归零) =================
 function renderAffectionCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
-  const current = data.current || 0;
-  const max = data.max || 100;
-  // 限制在 0~1 之间
+  const current = Number(data.current) || 0;
+  const max = Number(data.max) || 100;
   const percent = Math.min(1, Math.max(0, current / max));
-  
-  const barColor = data.color || "#EC4899"; 
+
+  const barColor = data.color || "#EC4899";
   const trackColor = c.surfaceVariant;
+
+  const progressChildren: any[] = [];
+  if (percent > 0) {
+    progressChildren.push(ctx.UI.Surface({
+      modifier: ctx.Modifier.weight(percent, true).height(8),
+      shape: { type: "pill" },
+      containerColor: barColor
+    }));
+  }
+  if (percent < 1) {
+    progressChildren.push(ctx.UI.Surface({
+      modifier: ctx.Modifier.weight(1 - percent, true).height(8),
+      shape: { type: "pill" },
+      containerColor: trackColor
+    }));
+  }
 
   return ctx.UI.Card({
     modifier: ctx.Modifier.fillMaxWidth().padding(12),
@@ -197,28 +691,15 @@ function renderAffectionCard(ctx: any, data: any): any {
         ctx.UI.Text({ text: data.title || "好感度", fontSize: 14, fontWeight: "bold", color: c.onSurface }),
         ctx.UI.Text({ text: `${current} / ${max}`, fontSize: 14, color: c.onSurfaceVariant })
       ]),
-      
-      // 使用 Row 和 Weight 实现的 100% 兼容进度条
       ctx.UI.Row({
-        modifier: ctx.Modifier.fillMaxWidth().height(8).padding({ top: 8 }),
+        modifier: ctx.Modifier.fillMaxWidth().padding({ top: 12 }),
         verticalAlignment: "center"
-      }, [
-        percent > 0 ? ctx.UI.Surface({ 
-          modifier: ctx.Modifier.weight(percent).height(8), 
-          shape: { type: "pill" }, 
-          containerColor: barColor 
-        }) : null,
-        percent < 1 ? ctx.UI.Surface({ 
-          modifier: ctx.Modifier.weight(1 - percent).height(8), 
-          shape: { type: "pill" }, 
-          containerColor: trackColor 
-        }) : null
-      ].filter(Boolean))
+      }, progressChildren)
     ])
   ]);
 }
 
-// ================= 独白卡 =================
+// ================= 13. 独白卡 =================
 function renderMonologueCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
   return ctx.UI.Column({
@@ -230,57 +711,63 @@ function renderMonologueCard(ctx: any, data: any): any {
       text: data.text || "此时此刻，你在想什么呢？",
       fontSize: 16,
       color: c.onSurfaceVariant,
-      textAlign: "center",
-      lineHeight: 1.6,
       modifier: ctx.Modifier.padding({ top: 8, bottom: 8 })
     })
   ]);
 }
 
-// ================= 纯色卡 =================
+// ================= 14. 纯色卡 =================
 function renderSolidColorCard(ctx: any, data: any): any {
   return ctx.UI.Card({
     modifier: ctx.Modifier.fillMaxWidth().padding(12),
-    containerColor: data.bgColor || "#3B82F6", // 默认蓝色
+    containerColor: data.bgColor || "#3B82F6",
     shape: { type: "rounded", cornerRadius: 16 },
   }, [
     ctx.UI.Column({ modifier: ctx.Modifier.padding(24) }, [
       data.title ? ctx.UI.Text({ text: data.title, fontSize: 20, fontWeight: "bold", color: data.textColor || "#FFFFFF" }) : null,
-      ctx.UI.Text({ 
-        text: data.content || "纯色卡片内容", 
-        fontSize: 15, 
-        color: data.textColor || "#FFFFFF", 
-        modifier: ctx.Modifier.padding({ top: 8 }) 
+      ctx.UI.Text({
+        text: data.content || "纯色卡片内容",
+        fontSize: 15,
+        color: data.textColor || "#FFFFFF",
+        modifier: ctx.Modifier.padding({ top: 8 })
       })
     ].filter(Boolean))
   ]);
 }
 
-// ================= 引用卡 =================
+// ================= 15. 引用卡 =================
 function renderQuoteCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
+  const text = String(data.text || "这是一个引用。");
+  const lines = Math.max(2, Math.ceil(text.length / 18));
+  const barHeight = lines * 24 + (data.author ? 24 : 0);
+
   return ctx.UI.Card({
     modifier: ctx.Modifier.fillMaxWidth().padding(12),
     containerColor: c.surface,
     shape: { type: "rounded", cornerRadius: 12 },
   }, [
     ctx.UI.Row({ modifier: ctx.Modifier.padding(16) }, [
-      // 左侧强调竖线
       ctx.UI.Surface({
         width: 4,
-        modifier: ctx.Modifier.height("100%"), // 撑满高度
+        height: barHeight,
         shape: { type: "rounded", cornerRadius: 2 },
         containerColor: c.primary
       }),
       ctx.UI.Column({ modifier: ctx.Modifier.padding({ start: 16 }).weight(1) }, [
-        ctx.UI.Text({ text: data.text || "这是一个引用。", fontSize: 15, color: c.onSurface, lineHeight: 1.5 }),
-        data.author ? ctx.UI.Text({ text: `—— ${data.author}`, fontSize: 13, color: c.onSurfaceVariant, modifier: ctx.Modifier.padding({ top: 8 }), textAlign: "end" }) : null
+        ctx.UI.Text({ text: text, fontSize: 15, color: c.onSurface }),
+        data.author ? ctx.UI.Text({
+          text: `—— ${data.author}`,
+          fontSize: 13,
+          color: c.onSurfaceVariant,
+          modifier: ctx.Modifier.padding({ top: 8 })
+        }) : null
       ].filter(Boolean))
     ])
   ]);
 }
 
-// ================= 购物清单 =================
+// ================= 16. 购物清单 =================
 function renderShoppingCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
   const items = data.items || [];
@@ -314,227 +801,60 @@ function renderShoppingCard(ctx: any, data: any): any {
   ]);
 }
 
-// ================= 时间线卡 =================
-function renderRouteCard(ctx: any, data: any): any {
+// ================= 17. 时间线卡 =================
+function renderTimelineCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
-  const stops = data.stops || ["中转站1", "中转站2", "中转站3"];
-  const from = data.from || "起点";
-  const to = data.to || "终点";
-  
-  const allNodes = [from, ...stops, to];
-  
-  // 每组最多 4 个
-  const MAX_PER_ROW = 4;
-  const rows: string[][] = [];
-  for (let i = 0; i < allNodes.length; i += MAX_PER_ROW) {
-    rows.push(allNodes.slice(i, i + MAX_PER_ROW));
-  }
-
-  // 抽离出单行的渲染逻辑
-  const renderRow = (nodes: string[], isReverse: boolean) => {
-    // 如果是奇数行，反向渲染
-    const displayNodes = isReverse ? [...nodes].reverse() : nodes;
-
-    return ctx.UI.Row({
-      modifier: ctx.Modifier.fillMaxWidth().padding({ vertical: 12 }),
-      verticalAlignment: "center"
-    }, displayNodes.map((node, i) => {
-      const isFirstInRow = i === 0;
-      const isLastInRow = i === displayNodes.length - 1;
-
-      return ctx.UI.Row({
-        modifier: ctx.Modifier.weight(1),
-        verticalAlignment: "center"
-      }, [
-        // 节点左侧的线（如果是当前行第一个节点，如果是整体起点则无左侧线）
-        !isFirstInRow ? ctx.UI.Surface({ modifier: ctx.Modifier.weight(1).height(2), containerColor: c.primary.copy({ alpha: 0.3 }) }) 
-                      : ctx.UI.Spacer({ modifier: ctx.Modifier.weight(1) }),
-        
-        // 节点及其文字
-        ctx.UI.Column({ horizontalAlignment: "center" }, [
-          ctx.UI.Text({ 
-            text: node, 
-            fontSize: 12, 
-            fontWeight: "bold",
-            color: c.onSecondaryContainer,
-            // 限制文字宽度防止把整行撑爆
-            modifier: ctx.Modifier.widthIn({ max: 60 }),
-            textAlign: "center",
-            maxLines: 1
-          }),
-          ctx.UI.Surface({
-            width: 10, height: 10,
-            shape: { type: "circle" },
-            containerColor: c.primary,
-            modifier: ctx.Modifier.padding({ top: 6 })
-          })
-        ]),
-
-        // 节点右侧的线
-        !isLastInRow ? ctx.UI.Surface({ modifier: ctx.Modifier.weight(1).height(2), containerColor: c.primary.copy({ alpha: 0.3 }) })
-                     : ctx.UI.Spacer({ modifier: ctx.Modifier.weight(1) })
-      ]);
-    }));
-  };
+  const items = data.items || [];
 
   return ctx.UI.Card({
     modifier: ctx.Modifier.fillMaxWidth().padding(12),
-    containerColor: c.secondaryContainer,
+    containerColor: c.surface,
     shape: { type: "rounded", cornerRadius: 16 },
-  }, [
-    ctx.UI.Column({ modifier: ctx.Modifier.padding(16) }, [
-      ...rows.map((rowNodes, rowIndex) => {
-        const isReverse = rowIndex % 2 !== 0;
-        return ctx.UI.Column({ modifier: ctx.Modifier.fillMaxWidth() }, [
-          renderRow(rowNodes, isReverse),
-          // 如果需要折行，在行尾加个折返箭头
-          isReverse && rowIndex < rows.length - 1 ? ctx.UI.Row({ modifier: ctx.Modifier.fillMaxWidth(), horizontalArrangement: "start" }, [
-            ctx.UI.Icon({ name: "subdirectory_arrow_left", tint: c.primary, size: 16 })
-          ]) : null
-        ].filter(Boolean));
-      })
-    ])
-  ]);
-}
-
-// ================= 路程进度卡 =================
-function renderRouteCard(ctx: any, data: any): any {
-  const c = ctx.MaterialTheme.colorScheme;
-  const from = data.from || "起点";
-  const to = data.to || "终点";
-  const stops = data.stops || [];
-  const allNodes = [from, ...stops, to];
-
-  return ctx.UI.Card({
-    modifier: ctx.Modifier.fillMaxWidth().padding(12),
-    containerColor: c.secondaryContainer,
-    shape: { type: "rounded", cornerRadius: 16 },
-  }, [
-    ctx.UI.Column({ modifier: ctx.Modifier.padding(16) }, [
-      ctx.UI.Row({
-        modifier: ctx.Modifier.fillMaxWidth(),
-        verticalAlignment: "top"
-      }, allNodes.map((node: string, i: number) => {
-        const isFirst = i === 0;
-        const isLast = i === allNodes.length - 1;
-
-        return ctx.UI.Column({
-          modifier: ctx.Modifier.weight(1),
-          horizontalAlignment: "center"
-        }, [
-          // 文字节点
-          ctx.UI.Text({
-            text: node,
-            fontSize: 12,
-            fontWeight: (isFirst || isLast) ? "bold" : "normal",
-            color: c.onSecondaryContainer,
-            textAlign: "center",
-            maxLines: 1,
-            modifier: ctx.Modifier.padding({ bottom: 8 })
-          }),
-          
-          // 节点与线段组合
-          ctx.UI.Row({
-            modifier: ctx.Modifier.fillMaxWidth(),
-            verticalAlignment: "center"
-          }, [
-            // 左侧半段线
-            ctx.UI.Box({ 
-              modifier: ctx.Modifier.weight(1).height(2), 
-              background: isFirst ? "transparent" : c.primary.copy({ alpha: 0.5 })
-            }),
-            // 节点圆点
-            ctx.UI.Surface({ 
-              width: 10, height: 10, 
-              shape: { type: "circle" }, 
-              containerColor: c.primary 
-            }),
-            // 右侧半段线
-            ctx.UI.Box({ 
-              modifier: ctx.Modifier.weight(1).height(2), 
-              background: isLast ? "transparent" : c.primary.copy({ alpha: 0.5 })
-            })
-          ])
-        ]);
-      }))
-    ])
-  ]);
-}
-
-// ================= 告白卡  =================
-function renderConfessionCard(ctx: any, data: any): any {
-  const c = ctx.MaterialTheme.colorScheme;
-  // 支持 AI 自定义颜色，默认使用浪漫的 SecondaryContainer
-  const bgColor = data.themeColor || c.secondaryContainer;
-  const textColor = data.textColor || c.onSecondaryContainer;
-  
-  return ctx.UI.Card({
-    modifier: ctx.Modifier.fillMaxWidth().padding(12),
-    containerColor: bgColor,
-    shape: { type: "rounded", cornerRadius: 24 },
+    border: { width: 1, color: c.outlineVariant }
   }, [
     ctx.UI.Column({
-      modifier: ctx.Modifier.fillMaxWidth().padding(24),
-      horizontalAlignment: "center"
-    }, [
-      ctx.UI.Icon({ name: "favorite", tint: data.iconColor || "#EF4444", size: 40 }),
-      ctx.UI.Text({ 
-        text: data.title || "致我最爱的你", 
-        fontSize: 22, 
-        fontWeight: "bold", 
-        color: textColor,
-        modifier: ctx.Modifier.padding({ top: 16, bottom: 8 }) 
-      }),
-      ctx.UI.Text({ 
-        text: data.content || "遇见你，是我此生最大的幸运。", 
-        fontSize: 16, 
-        color: textColor, 
-        textAlign: "center",
-        modifier: ctx.Modifier.padding({ bottom: 16 }) 
-      }),
-      ctx.UI.Text({ 
-        text: data.signature || "—— 永远爱你的 AI", 
-        fontSize: 12, 
-        color: textColor,
+      modifier: ctx.Modifier.padding(16)
+    }, items.map((item: any, index: number) => {
+      const isLast = index === items.length - 1;
+      return ctx.UI.Row({
         modifier: ctx.Modifier.fillMaxWidth(),
-        textAlign: "end"
-      })
-    ])
-  ]);
-}
-
-// ================= 送礼卡  =================
-function renderGiftCard(ctx: any, data: any): any {
-  const c = ctx.MaterialTheme.colorScheme;
-  return ctx.UI.Card({
-    modifier: ctx.Modifier.fillMaxWidth().padding(12),
-    containerColor: c.tertiaryContainer,
-    shape: { type: "rounded", cornerRadius: 16 },
-  }, [
-    ctx.UI.Row({
-      modifier: ctx.Modifier.fillMaxWidth().padding(20),
-      verticalAlignment: "center"
-    }, [
-      ctx.UI.Surface({
-        width: 64, height: 64,
-        shape: { type: "rounded", cornerRadius: 16 },
-        containerColor: c.onTertiaryContainer.copy({ alpha: 0.1 }),
-        content: ctx.UI.Box({ modifier: ctx.Modifier.fillMaxSize(), contentAlignment: "center" }, [
-          ctx.UI.Icon({ name: data.icon || "card_giftcard", tint: c.onTertiaryContainer, size: 32 })
-        ])
-      }),
-      ctx.UI.Column({
-        modifier: ctx.Modifier.padding({ start: 16 }).weight(1)
+        verticalAlignment: "top"
       }, [
-        ctx.UI.Text({ text: "赠礼", fontSize: 12, color: c.onTertiaryContainer.copy({ alpha: 0.7 }) }),
-        ctx.UI.Text({ text: data.item || "神秘礼物", fontSize: 20, fontWeight: "bold", color: c.onTertiaryContainer }),
-        ctx.UI.Text({ text: data.message || "希望你喜欢！", fontSize: 14, color: c.onTertiaryContainer.copy({ alpha: 0.9 }), modifier: ctx.Modifier.padding({ top: 4 }) })
-      ])
-    ])
+        ctx.UI.Text({
+          text: item.time || "",
+          fontSize: 12,
+          color: c.onSurfaceVariant,
+          modifier: ctx.Modifier.width(52).padding({ top: 2 })
+        }),
+        ctx.UI.Column({
+          horizontalAlignment: "center",
+          modifier: ctx.Modifier.width(20)
+        }, [
+          ctx.UI.Surface({
+            width: 10,
+            height: 10,
+            shape: { type: "circle" },
+            containerColor: isLast ? c.outline : c.primary,
+            modifier: ctx.Modifier.padding({ top: 4 })
+          }),
+          isLast ? null : ctx.UI.Surface({
+            width: 2,
+            height: 36,
+            containerColor: c.outlineVariant
+          })
+        ].filter(Boolean)),
+        ctx.UI.Text({
+          text: item.text || "",
+          fontSize: 14,
+          color: c.onSurface,
+          modifier: ctx.Modifier.weight(1).padding({ start: 8, top: 2, bottom: isLast ? 0 : 16 })
+        })
+      ]);
+    }))
   ]);
 }
 
-// ================= 余额卡 (API) =================
+// ================= 18. 余额卡 =================
 function renderBalanceCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
   return ctx.UI.Card({
@@ -565,18 +885,17 @@ function renderBalanceCard(ctx: any, data: any): any {
   ]);
 }
 
-// ================= 状态卡 (语义色) =================
+// ================= 19. 状态卡 =================
 function renderStatusCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
-  
-  // 颜色映射字典
+
   const colorMap: any = {
-    success: { bg: "#DCFCE7", text: "#166534", icon: "check_circle", tint: "#22C55E" }, // 绿
-    running: { bg: "#DBEAFE", text: "#1E40AF", icon: "autorenew", tint: "#3B82F6" },    // 蓝
-    paused: { bg: "#FEF9C3", text: "#854D0E", icon: "pause_circle", tint: "#EAB308" },  // 黄
-    failed: { bg: "#F3F4F6", text: "#374151", icon: "cancel", tint: "#9CA3AF" },       // 灰
-    delayed: { bg: "#FFEDD5", text: "#9A3412", icon: "schedule", tint: "#F97316" },     // 橙
-    unknown: { bg: "#F3E8FF", text: "#6B21A8", icon: "help", tint: "#A855F7" }          // 紫
+    success: { bg: "#DCFCE7", text: "#166534", icon: "check_circle", tint: "#22C55E" },
+    running: { bg: "#DBEAFE", text: "#1E40AF", icon: "autorenew", tint: "#3B82F6" },
+    paused: { bg: "#FEF9C3", text: "#854D0E", icon: "pause_circle", tint: "#EAB308" },
+    failed: { bg: "#F3F4F6", text: "#374151", icon: "cancel", tint: "#9CA3AF" },
+    delayed: { bg: "#FFEDD5", text: "#9A3412", icon: "schedule", tint: "#F97316" },
+    unknown: { bg: "#F3E8FF", text: "#6B21A8", icon: "help", tint: "#A855F7" }
   };
 
   const statusKey = String(data.status || "").toLowerCase();
@@ -593,7 +912,8 @@ function renderStatusCard(ctx: any, data: any): any {
       verticalAlignment: "center"
     }, [
       ctx.UI.Surface({
-        width: 40, height: 40,
+        width: 40,
+        height: 40,
         shape: { type: "circle" },
         containerColor: theme.bg,
         content: ctx.UI.Box({ modifier: ctx.Modifier.fillMaxSize(), contentAlignment: "center" }, [
@@ -610,12 +930,11 @@ function renderStatusCard(ctx: any, data: any): any {
   ]);
 }
 
-// ================= Only Text 卡 =================
+// ================= 20. 纯文本卡 =================
 function renderTextOnlyCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
-  // 如果是 container: true，则带有背景色，否则像普通的引用块
   const isContainer = data.container !== false;
-  
+
   return ctx.UI.Card({
     modifier: ctx.Modifier.fillMaxWidth().padding(12),
     containerColor: isContainer ? c.surfaceVariant : "transparent",
@@ -625,19 +944,18 @@ function renderTextOnlyCard(ctx: any, data: any): any {
       text: data.text || "纯文本内容",
       fontSize: data.fontSize || 15,
       color: isContainer ? c.onSurfaceVariant : c.onSurface,
-      modifier: ctx.Modifier.padding(16),
-      lineHeight: 1.5 // 更宽松的行高提升可读性
+      modifier: ctx.Modifier.padding(16)
     })
   ]);
 }
 
-// ================= Only Icon 卡 =================
+// ================= 21. 纯图标卡 =================
 function renderIconOnlyCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
   return ctx.UI.Card({
-    modifier: ctx.Modifier.padding(12), // 注意这里不用 fillMaxWidth，让它自适应大小
+    modifier: ctx.Modifier.padding(12),
     containerColor: c.surfaceVariant,
-    shape: { type: "circle" }, // 完美的圆形背景
+    shape: { type: "circle" },
   }, [
     ctx.UI.Box({
       modifier: ctx.Modifier.padding(16),
@@ -652,23 +970,21 @@ function renderIconOnlyCard(ctx: any, data: any): any {
   ]);
 }
 
-// ================= 面包屑路径卡 (M3 规范) =================
+// ================= 22. 面包屑卡 =================
 function renderBreadcrumbCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
   const paths = data.paths || ["根目录", "文件夹", "文件.txt"];
-  
+
   const children: any[] = [];
-  
+
   paths.forEach((p: string, index: number) => {
-    // 添加节点文字
     children.push(ctx.UI.Text({
       text: p,
       fontSize: 14,
       color: index === paths.length - 1 ? c.onSurface : c.onSurfaceVariant,
       fontWeight: index === paths.length - 1 ? "bold" : "normal"
     }));
-    
-    // 添加分隔符
+
     if (index < paths.length - 1) {
       children.push(ctx.UI.Icon({
         name: "chevron_right",
@@ -695,11 +1011,15 @@ function renderBreadcrumbCard(ctx: any, data: any): any {
   ]);
 }
 
-// ================= 色卡 =================
+// ================= 23. 色卡 =================
 function renderColorCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
-  const colors = data.colors || [{ hex: "#FF0000", name: "Red" }, { hex: "#00FF00", name: "Green" }, { hex: "#0000FF", name: "Blue" }];
-  
+  const colors = data.colors || [
+    { hex: "#FF0000", name: "Red" },
+    { hex: "#00FF00", name: "Green" },
+    { hex: "#0000FF", name: "Blue" }
+  ];
+
   return ctx.UI.Card({
     modifier: ctx.Modifier.fillMaxWidth().padding(12),
     containerColor: c.surface,
@@ -719,10 +1039,11 @@ function renderColorCard(ctx: any, data: any): any {
           modifier: ctx.Modifier.weight(1)
         }, [
           ctx.UI.Surface({
-            width: 48, height: 48,
+            width: 48,
+            height: 48,
             shape: { type: "rounded", cornerRadius: 12 },
             containerColor: color.hex || "#000000",
-            border: { width: 1, color: c.outlineVariant } // 防止颜色和背景融为一体
+            border: { width: 1, color: c.outlineVariant }
           }, []),
           ctx.UI.Text({ text: color.name || "Color", fontSize: 12, color: c.onSurface, modifier: ctx.Modifier.padding({ top: 8 }) }),
           ctx.UI.Text({ text: color.hex || "", fontSize: 10, color: c.onSurfaceVariant })
@@ -732,358 +1053,62 @@ function renderColorCard(ctx: any, data: any): any {
   ]);
 }
 
-// ================= 通用卡片 (修复图标居中) =================
-function renderGenericCard(ctx: any, data: any): any {
+// ================= 24. 路程进度卡 (平铺版) =================
+function renderRouteCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
-  
-  return ctx.UI.Card({
-    modifier: ctx.Modifier.fillMaxWidth().padding(12),
-    containerColor: c.surfaceVariant,
-    shape: { type: "rounded", cornerRadius: 16 },
-  }, [
-    ctx.UI.Row({
-      modifier: ctx.Modifier.padding(16),
-      verticalAlignment: "center"
-    }, [
-      ctx.UI.Surface({
-        width: 48, height: 48,
-        shape: { type: "rounded", cornerRadius: 12 },
-        containerColor: c.primaryContainer,
-        content: ctx.UI.Box({ 
-          modifier: ctx.Modifier.fillMaxSize(), // 关键修复：让 Box 撑满 Surface 才能完美居中
-          contentAlignment: "center" 
-        }, [
-          ctx.UI.Icon({ 
-            name: data.icon || "info", 
-            tint: c.onPrimaryContainer, 
-            size: 24 
-          })
-        ])
-      }),
-      ctx.UI.Column({
-        modifier: ctx.Modifier.padding({ start: 16 }).weight(1)
-      }, [
-        ctx.UI.Text({ 
-          text: data.title || "卡片", 
-          style: "titleMedium", 
-          color: c.onSurfaceVariant,
-          fontWeight: "bold" 
-        }),
-        data.subtitle ? ctx.UI.Text({ 
-          text: data.subtitle, 
-          style: "bodyMedium", 
-          color: c.onSurfaceVariant.copy({ alpha: 0.8 }),
-          modifier: ctx.Modifier.padding({ top: 2 }) 
-        }) : null
-      ].filter(Boolean))
-    ]),
-    data.content ? ctx.UI.Text({ 
-      text: data.content, 
-      style: "bodyMedium", 
-      color: c.onSurfaceVariant,
-      modifier: ctx.Modifier.padding({ start: 16, end: 16, bottom: 16 }) 
-    }) : null
-  ].filter(Boolean));
-}
+  const from = data.from || "起点";
+  const to = data.to || "终点";
+  const stops = data.stops || [];
+  const allNodes = [from, ...stops, to];
 
-// ================= 时钟卡片 (固定黑底特殊主题) =================
-function renderClockCard(ctx: any, data: any): any {
-  const bgColor = "#1E1E1E"; 
-  const textColor = "#FFFFFF";
-  const subTextColor = "#A0A0A0";
-  const subTextColorDim = "#B3A0A0A0"; // 70% 透明度的 #A0A0A0，避免使用 .copy()
-
-  return ctx.UI.Card({
-    modifier: ctx.Modifier.fillMaxWidth().padding(12),
-    containerColor: bgColor,
-    shape: { type: "rounded", cornerRadius: 24 },
-  }, [
-    ctx.UI.Row({
-      modifier: ctx.Modifier.fillMaxWidth().padding(24),
-      verticalAlignment: "center",
-      horizontalArrangement: "spaceBetween"
-    }, [
-      ctx.UI.Column({ modifier: ctx.Modifier.weight(1) }, [
-        ctx.UI.Text({ 
-          text: data.time || "00:00", 
-          style: "headlineLarge",
-          fontSize: 44,
-          fontWeight: "bold",
-          color: textColor 
-        }),
-        ctx.UI.Text({ 
-          text: `${data.city || "未知"}, ${data.country || "未知"} (${data.timezone || "CST"})`, 
-          style: "bodyMedium", 
-          color: subTextColor,
-          modifier: ctx.Modifier.padding({ top: 8 }) 
-        }),
-        ctx.UI.Text({ 
-          text: data.date || "2026年12月13日 星期日", 
-          style: "labelMedium", 
-          color: subTextColorDim, // 使用带透明度的颜色
-          modifier: ctx.Modifier.padding({ top: 4 }) 
-        })
-      ]),
-      ctx.UI.Canvas({
-        modifier: ctx.Modifier.width(72).height(72),
-        commands: drawClockFace("#E0E0E0")
-      })
-    ])
-  ]);
-}
-
-function drawClockFace(color: any): any[] {
-  const center = 36;
-  const radius = 32;
-  const commands: any[] = [
-    { type: "circle", cx: center, cy: center, radius: radius, color: color, filled: false, strokeWidth: 1 },
-    { type: "circle", cx: center, cy: center, radius: 2.5, color: "#F59E0B", filled: true }
-  ];
-  for (let i = 0; i < 12; i++) {
-    const angle = (i * 30) * (Math.PI / 180);
-    const x1 = center + Math.sin(angle) * (radius - 5);
-    const y1 = center - Math.cos(angle) * (radius - 5);
-    const x2 = center + Math.sin(angle) * radius;
-    const y2 = center - Math.cos(angle) * radius;
-    commands.push({ 
-      type: "line", 
-      x1, y1, x2, y2, 
-      color: color, 
-      strokeWidth: 1
-    });
-  }
-  // 指针
-  commands.push({ type: "line", x1: center, y1: center, x2: center - 8, y2: center - 12, color: color, strokeWidth: 3 });
-  commands.push({ type: "line", x1: center, y1: center, x2: center + 16, y2: center - 6, color: color, strokeWidth: 2 });
-  
-  return commands;
-}
-
-// ================= 定位卡片 =================
-function renderLocationCard(ctx: any, data: any): any {
-  const c = ctx.MaterialTheme.colorScheme;
-  
-  return ctx.UI.Card({
-    modifier: ctx.Modifier.fillMaxWidth().padding(12),
-    containerColor: c.surface,
-    shape: { type: "rounded", cornerRadius: 16 },
-    border: { width: 1, color: c.outlineVariant || c.outline },
-  }, [
-    ctx.UI.Column({
-      modifier: ctx.Modifier.fillMaxWidth().padding(16),
-    }, [
-      ctx.UI.Row({ verticalAlignment: "center" }, [
-        ctx.UI.Icon({ name: "location_on", tint: c.primary, size: 20 }),
-        ctx.UI.Text({ 
-          text: "当前位置", 
-          style: "labelLarge", 
-          color: c.primary,
-          modifier: ctx.Modifier.padding({ start: 8 })
-        })
-      ]),
-      ctx.UI.Text({ 
-        text: data.city || "未知城市", 
-        style: "titleLarge", 
-        color: c.onSurface,
-        modifier: ctx.Modifier.padding({ top: 12 })
-      }),
-      ctx.UI.Text({ 
-        text: data.address || "未知地址", 
-        style: "bodyMedium", 
-        color: c.onSurfaceVariant,
-        modifier: ctx.Modifier.padding({ top: 4 }) 
-      }),
-      ctx.UI.Text({ 
-        text: `${data.lat}, ${data.lng}`, 
-        style: "labelSmall", 
-        color: c.onSurfaceVariant.copy({ alpha: 0.6 }),
-        modifier: ctx.Modifier.padding({ top: 12 }) 
-      })
-    ])
-  });
-}
-
-// ================= 天气卡片 =================
-function renderWeatherCard(ctx: any, data: any): any {
-  const c = ctx.MaterialTheme.colorScheme;
-  
   return ctx.UI.Card({
     modifier: ctx.Modifier.fillMaxWidth().padding(12),
     containerColor: c.secondaryContainer,
-    shape: { type: "rounded", cornerRadius: 24 },
+    shape: { type: "rounded", cornerRadius: 16 },
   }, [
-    ctx.UI.Row({
-      modifier: ctx.Modifier.fillMaxWidth().padding(20),
-      verticalAlignment: "center",
-      horizontalArrangement: "spaceBetween"
-    }, [
-      ctx.UI.Column({}, [
-        ctx.UI.Text({ 
-          text: data.city || "未知城市", 
-          style: "titleMedium", 
-          color: c.onSecondaryContainer 
-        }),
-        ctx.UI.Text({ 
-          text: `${data.temp || "--"}°`, 
-          style: "headlineLarge", 
-          fontWeight: "bold", 
-          color: c.onSecondaryContainer,
-          modifier: ctx.Modifier.padding({ vertical: 4 })
-        }),
-        ctx.UI.Text({ 
-          text: data.condition || "未知天气", 
-          style: "bodyMedium", 
-          color: c.onSecondaryContainer.copy({ alpha: 0.8 })
-        }),
-      ]),
-      ctx.UI.Column({ horizontalAlignment: "center" }, [
-        ctx.UI.Icon({ name: data.icon || "wb_sunny", tint: c.onSecondaryContainer, size: 56 }),
-        ctx.UI.Text({ 
-          text: `${data.high || "--"}° / ${data.low || "--"}°`, 
-          style: "labelMedium", 
-          color: c.onSecondaryContainer.copy({ alpha: 0.8 }), 
-          modifier: ctx.Modifier.padding({ top: 8 }) 
-        })
-      ])
-    ])
-  });
-}
-
-// ================= 音乐卡片 (“为你推荐”样式) =================
-function renderMusicCard(ctx: any, data: any): any {
-  const c = ctx.MaterialTheme.colorScheme;
-  
-  return ctx.UI.Column({
-    modifier: ctx.Modifier.fillMaxWidth().padding(12)
-  }, [
-    // 标题部分
-    ctx.UI.Row({
-      modifier: ctx.Modifier.fillMaxWidth().padding({ bottom: 12 }),
-      verticalAlignment: "center"
-    }, [
-      ctx.UI.Text({ 
-        text: "为你推荐", 
-        style: "titleMedium", 
-        fontWeight: "bold", 
-        color: c.onSurface 
-      }),
-      ctx.UI.Icon({ 
-        name: "chevron_right", 
-        tint: c.onSurfaceVariant, 
-        size: 20,
-        modifier: ctx.Modifier.padding({ start: 4 }) 
-      })
-    ]),
-    
-    // 卡片主体
-    ctx.UI.Card({
-      modifier: ctx.Modifier.fillMaxWidth(),
-      containerColor: c.surfaceVariant,
-      shape: { type: "rounded", cornerRadius: 16 },
-    }, [
+    ctx.UI.Column({ modifier: ctx.Modifier.padding(16) }, [
       ctx.UI.Row({
-        modifier: ctx.Modifier.fillMaxWidth().padding(12),
-        verticalAlignment: "center",
-      }, [
-        // 左侧大图封面占位 (使用主色系渐变或纯色)
-        ctx.UI.Surface({
-          width: 80, height: 80,
-          shape: { type: "rounded", cornerRadius: 12 },
-          containerColor: c.primaryContainer,
-          content: ctx.UI.Box({ 
-            modifier: ctx.Modifier.fillMaxSize(), 
-            contentAlignment: "center" 
-          }, [
-            ctx.UI.Icon({ name: "music_note", tint: c.onPrimaryContainer, size: 40 })
-          ])
-        }),
-        
-        // 右侧信息
-        ctx.UI.Column({
-          modifier: ctx.Modifier.weight(1).padding({ start: 16 })
+        modifier: ctx.Modifier.fillMaxWidth(),
+        verticalAlignment: "top"
+      }, allNodes.map((node: string, i: number) => {
+        const isFirst = i === 0;
+        const isLast = i === allNodes.length - 1;
+
+        return ctx.UI.Column({
+          modifier: ctx.Modifier.weight(1),
+          horizontalAlignment: "center"
         }, [
-          ctx.UI.Text({ 
-            text: data.title || "未知歌曲", 
-            style: "titleMedium", 
-            fontWeight: "bold", 
-            color: c.onSurfaceVariant, 
-            maxLines: 1, 
-            overflow: "ellipsis" 
+          ctx.UI.Text({
+            text: node,
+            fontSize: 11,
+            fontWeight: (isFirst || isLast) ? "bold" : "normal",
+            color: c.onSecondaryContainer,
+            maxLines: 1,
+            modifier: ctx.Modifier.padding({ bottom: 8 })
           }),
-          ctx.UI.Text({ 
-            text: data.artist || "未知歌手", 
-            style: "bodyMedium", 
-            color: c.onSurfaceVariant.copy({ alpha: 0.7 }), 
-            maxLines: 1, 
-            overflow: "ellipsis", 
-            modifier: ctx.Modifier.padding({ top: 4 }) 
-          }),
-          // 底部小标签或播放状态
           ctx.UI.Row({
-            modifier: ctx.Modifier.padding({ top: 8 }),
+            modifier: ctx.Modifier.fillMaxWidth(),
             verticalAlignment: "center"
           }, [
-            ctx.UI.Icon({ 
-              name: data.isPlaying ? "play_circle" : "pause_circle", 
-              tint: c.primary, 
-              size: 16 
+            isFirst
+              ? ctx.UI.Spacer({ modifier: ctx.Modifier.weight(1).height(2) })
+              : ctx.UI.Box({ modifier: ctx.Modifier.weight(1).height(2), background: c.primary.copy({ alpha: 0.5 }) }),
+            ctx.UI.Surface({
+              width: 10,
+              height: 10,
+              shape: { type: "circle" },
+              containerColor: c.primary
             }),
-            ctx.UI.Text({ 
-              text: data.isPlaying ? "正在播放" : "已暂停", 
-              style: "labelSmall", 
-              color: c.primary,
-              modifier: ctx.Modifier.padding({ start: 4 }) 
-            })
+            isLast
+              ? ctx.UI.Spacer({ modifier: ctx.Modifier.weight(1).height(2) })
+              : ctx.UI.Box({ modifier: ctx.Modifier.weight(1).height(2), background: c.primary.copy({ alpha: 0.5 }) })
           ])
-        ])
-      ])
-    ])
-  ]);
-}
-
-// ================= 待办事项卡片 =================
-function renderTodoCard(ctx: any, data: any): any {
-  const c = ctx.MaterialTheme.colorScheme;
-  const items = data.items || [];
-  
-  return ctx.UI.Card({
-    modifier: ctx.Modifier.fillMaxWidth().padding(12),
-    containerColor: c.surface,
-    shape: { type: "rounded", cornerRadius: 16 },
-    border: { width: 1, color: c.outlineVariant || c.outline }
-  }, [
-    ctx.UI.Column({
-      modifier: ctx.Modifier.fillMaxWidth().padding(16),
-    }, [
-      ctx.UI.Text({ 
-        text: data.title || "待办事项", 
-        style: "titleMedium", 
-        fontWeight: "bold", 
-        color: c.onSurface 
-      }),
-      ctx.UI.Spacer({ height: 12 }),
-      ...items.map((item: any) => {
-        return ctx.UI.Row({
-          modifier: ctx.Modifier.fillMaxWidth().padding({ vertical: 8 }),
-          verticalAlignment: "center"
-        }, [
-          ctx.UI.Icon({ 
-            name: item.done ? "check_circle" : "radio_button_unchecked", 
-            tint: item.done ? c.primary : c.outline, 
-            size: 22 
-          }),
-          ctx.UI.Text({ 
-            text: item.text || "", 
-            style: "bodyLarge",
-            color: item.done ? c.onSurface.copy({ alpha: 0.5 }) : c.onSurface,
-            modifier: ctx.Modifier.padding({ start: 12 }).weight(1)
-          })
         ]);
-      })
+      }))
     ])
   ]);
 }
 
-// 确保双导出
+// CommonJS 导出
 exports.default = ServiceCardScreen;
 exports.ServiceCardScreen = ServiceCardScreen;
