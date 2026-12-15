@@ -122,14 +122,14 @@ function renderGenericCard(ctx: any, data: any): any {
   ].filter(Boolean));
 }
 
-// ================= 2. 时钟卡片 (绝对 dp 兼容版) =================
+// ================= 2. 时钟卡片 =================
 function renderClockCard(ctx: any, data: any): any {
   const bgColor = "#1E1E1E";
   const textColor = "#FFFFFF";
   const subTextColor = "#A0A0A0";
   const subTextColorDim = "#B3A0A0A0";
   const dialColor = "#E0E0E0";
-  const dialSize = 96;
+  const dialSize = 84;
 
   let hourAngle = 300;
   let minuteAngle = 60;
@@ -147,28 +147,39 @@ function renderClockCard(ctx: any, data: any): any {
     shape: { type: "rounded", cornerRadius: 24 },
   }, [
     ctx.UI.Row({
-      modifier: ctx.Modifier.fillMaxWidth().padding(24),
+      modifier: ctx.Modifier.fillMaxWidth().padding({ horizontal: 20, vertical: 20 }),
       verticalAlignment: "center",
       horizontalArrangement: "spaceBetween"
     }, [
-      ctx.UI.Column({ modifier: ctx.Modifier.weight(1) }, [
+      ctx.UI.Column({
+        modifier: ctx.Modifier.weight(1).padding({ end: 12 })
+      }, [
         ctx.UI.Text({
           text: data.time || "00:00",
           style: "headlineLarge",
-          fontSize: 52,
+          fontSize: 42,
           fontWeight: "normal",
-          color: textColor
+          color: textColor,
+          maxLines: 1,
+          softWrap: false,
+          overflow: "clip"
         }),
         ctx.UI.Text({
           text: `${data.city || "未知"}, ${data.country || "未知"} (${data.timezone || "CST"})`,
-          fontSize: 14,
+          fontSize: 13,
           color: subTextColor,
+          maxLines: 1,
+          softWrap: false,
+          overflow: "ellipsis",
           modifier: ctx.Modifier.padding({ top: 8 })
         }),
         ctx.UI.Text({
           text: data.date || "2026年12月13日 星期日",
-          fontSize: 13,
+          fontSize: 12,
           color: subTextColorDim,
+          maxLines: 1,
+          softWrap: false,
+          overflow: "ellipsis",
           modifier: ctx.Modifier.padding({ top: 4 })
         })
       ]),
@@ -187,7 +198,7 @@ function renderClockCard(ctx: any, data: any): any {
   ]);
 }
 
-function drawClockFace(color: string, hourAngle: number, minuteAngle: number, size: number = 96): any[] {
+function drawClockFace(color: string, hourAngle: number, minuteAngle: number, size: number = 84): any[] {
   const center = size / 2;
   const radius = size * 0.42;
 
