@@ -8,5 +8,6 @@
   },
   "name": "servicecard",
   "license":"MIT",
+  "version":"1.4.0",
   "private": true
 }
