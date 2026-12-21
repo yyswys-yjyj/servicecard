@@ -1754,16 +1754,21 @@ function renderRequestCard(ctx: any, data: any): any {
 // ================= 画布卡片（AI JSON 控制 Canvas，自动 fraction -> dp） =================
 function renderCanvasCard(ctx: any, data: any): any {
   const c = ctx.MaterialTheme.colorScheme;
-  const requestedWidth = Math.max(120, Number(data.width) || 300);
-  const requestedHeight = Math.max(80, Number(data.height) || 180);
+  const toFinite = (v: any, fallback: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  };
 
-  // 移动端卡片内安全宽度，防止 320 固定宽度溢出
+  // 限制请求尺寸在合理范围
+  const requestedWidth = Math.min(480, Math.max(120, toFinite(data.width, 300)));
+  const requestedHeight = Math.min(600, Math.max(80, toFinite(data.height, 180)));
+
   const MAX_SAFE_WIDTH = 260;
   const scale = requestedWidth > MAX_SAFE_WIDTH ? MAX_SAFE_WIDTH / requestedWidth : 1;
-  const width = Math.round(requestedWidth * scale);
-  const height = Math.round(requestedHeight * scale);
+  const width = Math.max(120, Math.round(requestedWidth * scale));
+  const height = Math.min(600, Math.max(60, Math.round(requestedHeight * scale)));
 
-  const rawCommands = Array.isArray(data.commands) ? data.commands : [];
+  const rawCommands = Array.isArray(data.commands) ? data.commands.slice(0, 120) : [];
   const { canvasCommands, overlays } = prepareCanvasPayload(
     ctx,
     rawCommands,
@@ -1781,7 +1786,7 @@ function renderCanvasCard(ctx: any, data: any): any {
       commands: canvasCommands
     })
   ];
-  overlays.forEach((ov: any) => boxChildren.push(ov));
+  overlays.slice(0, 40).forEach((ov: any) => boxChildren.push(ov));
 
   return ctx.UI.Card({
     modifier: ctx.Modifier.fillMaxWidth().padding(12),
@@ -1819,15 +1824,30 @@ function prepareCanvasPayload(
   logicalWidth?: number,
   logicalHeight?: number
 ): { canvasCommands: any[]; overlays: any[] } {
+  const MAX_CANVAS_COMMANDS = 600;
+  const MAX_PATH_POINTS = 200;
   const minDim = Math.min(width, height);
-  const logicalW = logicalWidth || width;
-  const logicalH = logicalHeight || height;
+  const logicalW = (logicalWidth && Number.isFinite(logicalWidth) && logicalWidth > 0) ? logicalWidth : width;
+  const logicalH = (logicalHeight && Number.isFinite(logicalHeight) && logicalHeight > 0) ? logicalHeight : height;
   const scaleX = width / logicalW;
   const scaleY = height / logicalH;
   const scaleMin = Math.min(scaleX, scaleY);
 
   const canvasCommands: any[] = [];
   const overlays: any[] = [];
+
+  const finiteNum = (v: any, fallback: number = 0) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  };
+
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+  const pushCmd = (cmd: any) => {
+    if (!cmd || canvasCommands.length >= MAX_CANVAS_COMMANDS) return false;
+    canvasCommands.push(cmd);
+    return true;
+  };
 
   const collectNumsFromPath = (path: any): number[] => {
     const arr: number[] = [];
@@ -1837,13 +1857,13 @@ function prepareCanvasPayload(
         if (Array.isArray(op)) {
           op.forEach(v => {
             const n = Number(v);
-            if (!isNaN(n) && n !== 0) arr.push(n);
+            if (Number.isFinite(n) && n !== 0) arr.push(n);
           });
         } else if (op && typeof op === "object") {
           ["x", "y", "x1", "y1", "x2", "y2", "x3", "y3"].forEach(k => {
             if (op[k] !== undefined && op[k] !== null && op[k] !== "") {
               const n = Number(op[k]);
-              if (!isNaN(n) && n !== 0) arr.push(n);
+              if (Number.isFinite(n) && n !== 0) arr.push(n);
             }
           });
         }
@@ -1852,7 +1872,7 @@ function prepareCanvasPayload(
       const matches = path.match(/-?\d*\.?\d+/g) || [];
       matches.forEach(m => {
         const n = Number(m);
-        if (!isNaN(n) && n !== 0) arr.push(n);
+        if (Number.isFinite(n) && n !== 0) arr.push(n);
       });
     }
     return arr;
@@ -1882,7 +1902,7 @@ function prepareCanvasPayload(
     ["x", "y", "cx", "cy", "x1", "y1", "x2", "y2", "width", "height", "radius", "cornerRadius"].forEach(k => {
       if (cmd[k] !== undefined && cmd[k] !== null && cmd[k] !== "") {
         const n = Number(cmd[k]);
-        if (!isNaN(n) && n !== 0) candidates.push(n);
+        if (Number.isFinite(n) && n !== 0) candidates.push(n);
       }
     });
     if (candidates.length === 0) return false;
@@ -1890,22 +1910,21 @@ function prepareCanvasPayload(
   };
 
   const sx = (v: any, isFrac: boolean) => {
-    const n = Number(v);
-    if (isNaN(n)) return 0;
-    return isFrac ? n * width : n * scaleX;
+    const n = finiteNum(v, 0);
+    const val = isFrac ? n * width : n * scaleX;
+    return clamp(val, -width * 2, width * 3);
   };
   const sy = (v: any, isFrac: boolean) => {
-    const n = Number(v);
-    if (isNaN(n)) return 0;
-    return isFrac ? n * height : n * scaleY;
+    const n = finiteNum(v, 0);
+    const val = isFrac ? n * height : n * scaleY;
+    return clamp(val, -height * 2, height * 3);
   };
   const ss = (v: any, isFrac: boolean, fallback: number = 0) => {
-    const n = Number(v);
-    if (isNaN(n)) return fallback;
-    return isFrac ? n * minDim : n * scaleMin;
+    const n = finiteNum(v, fallback);
+    const val = isFrac ? n * minDim : n * scaleMin;
+    return clamp(val, 0, Math.max(width, height) * 2);
   };
 
-  // 关键：补回被漏掉的 resolveColor
   const resolveColor = (raw: any, fallback: any) => {
     if (typeof raw === "string" && raw.trim()) return raw;
     return raw || fallback;
@@ -1921,11 +1940,13 @@ function prepareCanvasPayload(
 
     const isRel = () => cmd === cmd.toLowerCase();
     const flush = () => {
-      if (current.length >= 2) subpaths.push(current.slice());
+      if (current.length >= 2) subpaths.push(current.slice(0, MAX_PATH_POINTS));
       current = [];
     };
     const pushPoint = (x: number, y: number) => {
-      current.push({ x: sx(x, isFrac), y: sy(y, isFrac) });
+      if (current.length < MAX_PATH_POINTS) {
+        current.push({ x: sx(x, isFrac), y: sy(y, isFrac) });
+      }
       curX = x;
       curY = y;
     };
@@ -1948,8 +1969,8 @@ function prepareCanvasPayload(
       const cLow = cmd.toLowerCase();
       if (cLow === "m") {
         flush();
-        const x = Number(tokens[idx++]);
-        const y = Number(tokens[idx++]);
+        const x = finiteNum(tokens[idx++], 0);
+        const y = finiteNum(tokens[idx++], 0);
         const nx = isRel() ? curX + x : x;
         const ny = isRel() ? curY + y : y;
         startX = nx;
@@ -1959,20 +1980,20 @@ function prepareCanvasPayload(
         current.push({ x: sx(nx, isFrac), y: sy(ny, isFrac) });
         cmd = isRel() ? "l" : "L";
       } else if (cLow === "l") {
-        const x = Number(tokens[idx++]);
-        const y = Number(tokens[idx++]);
+        const x = finiteNum(tokens[idx++], 0);
+        const y = finiteNum(tokens[idx++], 0);
         pushPoint(isRel() ? curX + x : x, isRel() ? curY + y : y);
       } else if (cLow === "h") {
-        const x = Number(tokens[idx++]);
+        const x = finiteNum(tokens[idx++], 0);
         pushPoint(isRel() ? curX + x : x, curY);
       } else if (cLow === "v") {
-        const y = Number(tokens[idx++]);
+        const y = finiteNum(tokens[idx++], 0);
         pushPoint(curX, isRel() ? curY + y : y);
       } else if (cLow === "q") {
-        const cx = Number(tokens[idx++]);
-        const cy = Number(tokens[idx++]);
-        const x = Number(tokens[idx++]);
-        const y = Number(tokens[idx++]);
+        const cx = finiteNum(tokens[idx++], 0);
+        const cy = finiteNum(tokens[idx++], 0);
+        const x = finiteNum(tokens[idx++], 0);
+        const y = finiteNum(tokens[idx++], 0);
         const acx = isRel() ? curX + cx : cx;
         const acy = isRel() ? curY + cy : cy;
         const ax = isRel() ? curX + x : x;
@@ -1987,12 +2008,12 @@ function prepareCanvasPayload(
           );
         }
       } else if (cLow === "c") {
-        const c1x = Number(tokens[idx++]);
-        const c1y = Number(tokens[idx++]);
-        const c2x = Number(tokens[idx++]);
-        const c2y = Number(tokens[idx++]);
-        const x = Number(tokens[idx++]);
-        const y = Number(tokens[idx++]);
+        const c1x = finiteNum(tokens[idx++], 0);
+        const c1y = finiteNum(tokens[idx++], 0);
+        const c2x = finiteNum(tokens[idx++], 0);
+        const c2y = finiteNum(tokens[idx++], 0);
+        const x = finiteNum(tokens[idx++], 0);
+        const y = finiteNum(tokens[idx++], 0);
         const ac1x = isRel() ? curX + c1x : c1x;
         const ac1y = isRel() ? curY + c1y : c1y;
         const ac2x = isRel() ? curX + c2x : c2x;
@@ -2041,7 +2062,7 @@ function prepareCanvasPayload(
 
       if (!hasTypedOp) {
         const pts: Array<{ x: number; y: number }> = [];
-        ops.forEach((o: any) => {
+        ops.slice(0, MAX_PATH_POINTS).forEach((o: any) => {
           const pt = readPoint(o);
           if (pt) pts.push(pt);
         });
@@ -2064,12 +2085,12 @@ function prepareCanvasPayload(
       };
 
       const flushCur = () => {
-        if (current.length >= 2) polygons.push(current.slice());
+        if (current.length >= 2) polygons.push(current.slice(0, MAX_PATH_POINTS));
         current = [];
       };
 
-      for (const op of ops) {
-        if (!op || typeof op !== "object") continue;
+      ops.slice(0, 300).forEach((op: any) => {
+        if (!op || typeof op !== "object") return;
         const ot = normOp(op.type !== undefined ? op.type : (op.action !== undefined ? op.action : op.op));
         const ox = op.x !== undefined ? op.x : op.x1;
         const oy = op.y !== undefined ? op.y : op.y1;
@@ -2083,14 +2104,14 @@ function prepareCanvasPayload(
         } else if (ot === "lineto") {
           curX = sx(ox, isFrac);
           curY = sy(oy, isFrac);
-          current.push({ x: curX, y: curY });
+          if (current.length < MAX_PATH_POINTS) current.push({ x: curX, y: curY });
         } else if (ot === "quadto") {
           const cpx = sx(op.x1, isFrac);
           const cpy = sy(op.y1, isFrac);
           const nx = sx(op.x2 !== undefined ? op.x2 : op.x, isFrac);
           const ny = sy(op.y2 !== undefined ? op.y2 : op.y, isFrac);
           const px0 = curX, py0 = curY;
-          for (let i = 1; i <= 10; i++) {
+          for (let i = 1; i <= 10 && current.length < MAX_PATH_POINTS; i++) {
             const tt = i / 10;
             const mt = 1 - tt;
             current.push({
@@ -2108,7 +2129,7 @@ function prepareCanvasPayload(
           const nx = sx(op.x3, isFrac);
           const ny = sy(op.y3, isFrac);
           const px0 = curX, py0 = curY;
-          for (let i = 1; i <= 14; i++) {
+          for (let i = 1; i <= 14 && current.length < MAX_PATH_POINTS; i++) {
             const tt = i / 14;
             const mt = 1 - tt;
             current.push({
@@ -2121,7 +2142,7 @@ function prepareCanvasPayload(
         } else if (ot === "close") {
           curX = startX;
           curY = startY;
-          if (current.length >= 2) {
+          if (current.length >= 2 && current.length < MAX_PATH_POINTS) {
             const first = current[0];
             const last = current[current.length - 1];
             if (Math.hypot(first.x - last.x, first.y - last.y) > 0.01) {
@@ -2130,7 +2151,7 @@ function prepareCanvasPayload(
           }
           flushCur();
         }
-      }
+      });
       flushCur();
       return polygons;
     }
@@ -2139,11 +2160,11 @@ function prepareCanvasPayload(
     if (Array.isArray(rawPts) && rawPts.length > 0) {
       const pts: Array<{ x: number; y: number }> = [];
       if (typeof rawPts[0] === "number") {
-        for (let i = 0; i + 1 < rawPts.length; i += 2) {
+        for (let i = 0; i + 1 < rawPts.length && pts.length < MAX_PATH_POINTS; i += 2) {
           pts.push({ x: sx(rawPts[i], isFrac), y: sy(rawPts[i + 1], isFrac) });
         }
       } else {
-        rawPts.forEach((p: any) => {
+        rawPts.slice(0, MAX_PATH_POINTS).forEach((p: any) => {
           const pt = readPoint(p);
           if (pt) pts.push(pt);
         });
@@ -2160,14 +2181,29 @@ function prepareCanvasPayload(
     return subpaths;
   };
 
-  // 圆角矩形扫描线填充（加粗重叠，避免宿主截断线宽产生条纹）
+  // 安全扫描线填充：裁剪到画布可见范围，限制指令数量
   const fillRoundRect = (
     x: number, y: number, w: number, h: number, r: number, color: any, alpha: any
   ) => {
+    if (![x, y, w, h, r].every(Number.isFinite)) return;
+    if (w <= 0 || h <= 0) return;
+    if (canvasCommands.length >= MAX_CANVAS_COMMANDS) return;
+
+    // 裁剪到可见画布
+    const visX1 = Math.max(0, x);
+    const visY1 = Math.max(0, y);
+    const visX2 = Math.min(width, x + w);
+    const visY2 = Math.min(height, y + h);
+    if (visX2 <= visX1 || visY2 <= visY1) return;
+
     const rad = Math.max(0, Math.min(r, w / 2, h / 2));
-    const step = 1.0;
-    const sw = 3.0;
-    for (let yy = y + step / 2; yy < y + h; yy += step) {
+    const spanY = visY2 - visY1;
+    const step = Math.max(1.0, spanY / 240); // 最多约 240 条扫描线
+    const sw = Math.min(4.0, step + 0.8);
+
+    for (let yy = visY1 + step / 2; yy < visY2; yy += step) {
+      if (canvasCommands.length >= MAX_CANVAS_COMMANDS) break;
+
       let xL = x;
       let xR = x + w;
       if (rad > 0 && yy < y + rad) {
@@ -2181,19 +2217,23 @@ function prepareCanvasPayload(
         xL = x + dx;
         xR = x + w - dx;
       }
-      if (xR - xL < 0.4) continue;
+
+      const cx1 = Math.max(visX1, xL);
+      const cx2 = Math.min(visX2, xR);
+      if (cx2 - cx1 < 0.4) continue;
+
       const cmd: any = {
         type: "line",
-        x1: xL,
+        x1: cx1,
         y1: yy,
-        x2: xR,
+        x2: cx2,
         y2: yy,
         color: color,
         strokeWidth: sw,
         unit: "dp"
       };
-      if (alpha !== undefined && !isNaN(alpha)) cmd.alpha = alpha;
-      canvasCommands.push(cmd);
+      if (alpha !== undefined && Number.isFinite(alpha)) cmd.alpha = alpha;
+      pushCmd(cmd);
     }
   };
 
@@ -2202,19 +2242,20 @@ function prepareCanvasPayload(
     const typeRaw = String(raw.type || "").toLowerCase();
     const isFrac = detectFraction(raw);
     const color = resolveColor(raw.color, c.primary);
-    const alphaVal = raw.alpha !== undefined ? Number(raw.alpha) : undefined;
+    const alphaVal = raw.alpha !== undefined ? finiteNum(raw.alpha, 1) : undefined;
 
     // 文本 overlay
     if (typeRaw === "text" || typeRaw === "drawtext") {
-      const fontSize = Math.max(8, ss(raw.fontSize, isFrac, 14) || 14);
-      const x = sx(raw.x, isFrac);
-      const y = sy(raw.y, isFrac);
+      if (overlays.length >= 40) continue;
+      const fontSize = clamp(ss(raw.fontSize, isFrac, 14) || 14, 8, 72);
+      const x = clamp(sx(raw.x, isFrac), 0, width);
+      const y = clamp(sy(raw.y, isFrac), 0, height);
       overlays.push(ctx.UI.Text({
-        text: String(raw.text || ""),
+        text: String(raw.text || "").slice(0, 200),
         fontSize: fontSize,
         color: color,
         fontWeight: raw.fontWeight ? String(raw.fontWeight) : "normal",
-        maxLines: raw.maxLines ? Number(raw.maxLines) : 1,
+        maxLines: 3,
         modifier: ctx.Modifier.offset(x, Math.max(0, y - fontSize * 0.85))
       }));
       continue;
@@ -2222,29 +2263,30 @@ function prepareCanvasPayload(
 
     // 图标 overlay
     if (typeRaw === "drawicon" || typeRaw === "icon") {
-      const size = Math.max(10, ss(raw.size, isFrac, 24) || 24);
-      const x = sx(raw.x, isFrac);
-      const y = sy(raw.y, isFrac);
+      if (overlays.length >= 40) continue;
+      const size = clamp(ss(raw.size, isFrac, 24) || 24, 10, 64);
+      const x = clamp(sx(raw.x, isFrac), 0, width);
+      const y = clamp(sy(raw.y, isFrac), 0, height);
       overlays.push(ctx.UI.Icon({
         name: String(raw.icon || "star"),
         tint: color,
         size: size,
-        modifier: ctx.Modifier.offset(x - size / 2, y - size / 2)
+        modifier: ctx.Modifier.offset(Math.max(0, x - size / 2), Math.max(0, y - size / 2))
       }));
       continue;
     }
 
-    // drawPath：生成宿主原生 drawPath 指令（dp 坐标）
+    // drawPath
     if (
       typeRaw === "drawpath" || typeRaw === "draw_path" ||
       typeRaw === "path" || typeRaw === "polygon" || typeRaw === "polyline"
     ) {
-      const sw = Math.max(1, ss(raw.strokeWidth, isFrac, 2) || 2);
+      const sw = clamp(ss(raw.strokeWidth, isFrac, 2) || 2, 1, 12);
       const style = String(raw.style || (typeRaw === "polygon" ? "fill" : "stroke")).toLowerCase();
       const polygons = parsePointsData(raw, isFrac);
 
       for (const poly of polygons) {
-        if (poly.length < 2) continue;
+        if (poly.length < 2 || canvasCommands.length >= MAX_CANVAS_COMMANDS) continue;
         const pathOps: any[] = [];
         poly.forEach((p, idx) => {
           pathOps.push({ type: idx === 0 ? "moveTo" : "lineTo", x: p.x, y: p.y });
@@ -2268,8 +2310,8 @@ function prepareCanvasPayload(
             strokeWidth: sw,
             unit: "dp"
           };
-          if (alphaVal !== undefined && !isNaN(alphaVal)) cmd.alpha = alphaVal;
-          canvasCommands.push(cmd);
+          if (alphaVal !== undefined && Number.isFinite(alphaVal)) cmd.alpha = alphaVal;
+          pushCmd(cmd);
         }
 
         if (style === "stroke" || raw.stroke === true || raw.strokeWidth !== undefined) {
@@ -2281,8 +2323,8 @@ function prepareCanvasPayload(
             color: color,
             unit: "dp"
           };
-          if (alphaVal !== undefined && !isNaN(alphaVal)) cmd.alpha = alphaVal;
-          canvasCommands.push(cmd);
+          if (alphaVal !== undefined && Number.isFinite(alphaVal)) cmd.alpha = alphaVal;
+          pushCmd(cmd);
         }
       }
       continue;
@@ -2297,11 +2339,11 @@ function prepareCanvasPayload(
           type: "line",
           x1, y1, x2, y2,
           color: color,
-          strokeWidth: Math.max(1, ss(raw.strokeWidth, isFrac, 2) || 2),
+          strokeWidth: clamp(ss(raw.strokeWidth, isFrac, 2) || 2, 1, 12),
           unit: "dp"
         };
-        if (alphaVal !== undefined && !isNaN(alphaVal)) cmd.alpha = alphaVal;
-        canvasCommands.push(cmd);
+        if (alphaVal !== undefined && Number.isFinite(alphaVal)) cmd.alpha = alphaVal;
+        pushCmd(cmd);
       }
       continue;
     }
@@ -2312,14 +2354,14 @@ function prepareCanvasPayload(
         type: "circle",
         cx: sx(raw.cx, isFrac),
         cy: sy(raw.cy, isFrac),
-        radius: Math.max(1, ss(raw.radius, isFrac, 10) || 10),
+        radius: clamp(ss(raw.radius, isFrac, 10) || 10, 1, Math.max(width, height)),
         color: color,
         filled: raw.filled !== false,
-        strokeWidth: Math.max(1, ss(raw.strokeWidth, isFrac, 2) || 2),
+        strokeWidth: clamp(ss(raw.strokeWidth, isFrac, 2) || 2, 1, 12),
         unit: "dp"
       };
-      if (alphaVal !== undefined && !isNaN(alphaVal)) cmd.alpha = alphaVal;
-      canvasCommands.push(cmd);
+      if (alphaVal !== undefined && Number.isFinite(alphaVal)) cmd.alpha = alphaVal;
+      pushCmd(cmd);
       continue;
     }
 
@@ -2327,9 +2369,9 @@ function prepareCanvasPayload(
     if (typeRaw === "roundrect" || typeRaw === "roundedrect" || typeRaw === "drawroundrect") {
       const x = sx(raw.x, isFrac);
       const y = sy(raw.y, isFrac);
-      const w = sx(raw.width, isFrac);
-      const h = sy(raw.height, isFrac);
-      const r = Math.max(0, ss(raw.cornerRadius !== undefined ? raw.cornerRadius : raw.radius, isFrac, 8) || 8);
+      const w = clamp(sx(raw.width, isFrac), 0, width * 2);
+      const h = clamp(sy(raw.height, isFrac), 0, height * 2);
+      const r = clamp(ss(raw.cornerRadius !== undefined ? raw.cornerRadius : raw.radius, isFrac, 8) || 8, 0, Math.max(w, h));
       const wantFill = raw.filled !== false && String(raw.style || "").toLowerCase() !== "stroke";
       const wantStroke = raw.filled === false || raw.stroke === true || String(raw.style || "").toLowerCase() === "stroke" || raw.strokeWidth !== undefined;
 
@@ -2343,11 +2385,11 @@ function prepareCanvasPayload(
           radius: r,
           color: color,
           filled: false,
-          strokeWidth: Math.max(1, ss(raw.strokeWidth, isFrac, 2) || 2),
+          strokeWidth: clamp(ss(raw.strokeWidth, isFrac, 2) || 2, 1, 12),
           unit: "dp"
         };
-        if (alphaVal !== undefined && !isNaN(alphaVal)) cmd.alpha = alphaVal;
-        canvasCommands.push(cmd);
+        if (alphaVal !== undefined && Number.isFinite(alphaVal)) cmd.alpha = alphaVal;
+        pushCmd(cmd);
       }
       continue;
     }
@@ -2356,8 +2398,8 @@ function prepareCanvasPayload(
     if (typeRaw === "rect" || typeRaw === "rectangle" || typeRaw === "drawrect") {
       const x = sx(raw.x, isFrac);
       const y = sy(raw.y, isFrac);
-      const w = sx(raw.width, isFrac);
-      const h = sy(raw.height, isFrac);
+      const w = clamp(sx(raw.width, isFrac), 0, width * 2);
+      const h = clamp(sy(raw.height, isFrac), 0, height * 2);
       const wantFill = raw.filled !== false && String(raw.style || "").toLowerCase() !== "stroke";
       const wantStroke = raw.filled === false || raw.stroke === true || String(raw.style || "").toLowerCase() === "stroke" || raw.strokeWidth !== undefined;
 
@@ -2370,11 +2412,11 @@ function prepareCanvasPayload(
           x, y, width: w, height: h,
           color: color,
           filled: false,
-          strokeWidth: Math.max(1, ss(raw.strokeWidth, isFrac, 2) || 2),
+          strokeWidth: clamp(ss(raw.strokeWidth, 2) || 2, 1, 12),
           unit: "dp"
         };
-        if (alphaVal !== undefined && !isNaN(alphaVal)) cmd.alpha = alphaVal;
-        canvasCommands.push(cmd);
+        if (alphaVal !== undefined && Number.isFinite(alphaVal)) cmd.alpha = alphaVal;
+        pushCmd(cmd);
       }
       continue;
     }

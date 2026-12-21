@@ -1,10 +1,13 @@
 {
   "schema_version": 1,
   "toolpkg_id": "com.operit.servicecard",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "main": "dist/main.js",
-  "author":["yyswys-yjyj","serveryyswys"],
-  "license":"MIT",
+  "author": [
+    "yyswys-yjyj",
+    "serveryyswys"
+  ],
+  "license": "MIT",
   "display_name": {
     "zh": "服务卡片",
     "en": "Service Card"
