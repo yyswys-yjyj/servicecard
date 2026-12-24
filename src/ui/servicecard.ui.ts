@@ -1,3 +1,5 @@
+/// <reference path="../..//types/index.d.ts" />
+
 declare const exports: any;
 
 function ServiceCardScreen(arg1: any, arg2?: any): any {

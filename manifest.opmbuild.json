@@ -1,4 +1,4 @@
 {
-  "extra_files": ["resources/logo.svg","dist/notice.js","LICENSE"],
+  "extra_files": ["resources/logo.svg","resources/post.svg","resources/logo.ico","resources/xclc.ico","dist/notice.js","LICENSE"],
   "PACKINFO": { "enable": true }
 }

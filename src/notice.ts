@@ -10,6 +10,7 @@
     "en": "Output <servicecard> tag to render Material 3 cards. Supports generic, clock, location, weather, music, todo, confession, gift, chat_bubble, warning, countdown, affection, monologue, solid_color, quote, shopping, timeline, balance, status, text_only, icon_only, breadcrumb, color, route, resource_balance, request, canvas, html."
   },
   "category": "Utility",
+  "enabledByDefault": true,
   "tools": [
     {
       "name": "servicecard_notice",

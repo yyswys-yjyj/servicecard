@@ -4,14 +4,28 @@
 // SPDX-License-Identifier: MIT
 
 const serviceCardModule = require("./ui/servicecard.ui.js");
+const aboutModule = require("./ui/about.ui.js");
 const ServiceCardScreen = serviceCardModule.default || serviceCardModule.ServiceCardScreen;
+const AboutScreen = aboutModule.default || aboutModule.AboutScreen;
 
-exports.registerToolPkg = function() {
+exports.registerToolPkg = function () {
   ToolPkg.registerXmlRenderPlugin({
     id: "servicecard_xml",
     tag: "servicecard",
     function: exports.onServiceCardRender,
   });
+
+  if (typeof ToolPkg.registerToolboxUiModule === "function") {
+    ToolPkg.registerToolboxUiModule({
+      id: "servicecard_about_ui",
+      runtime: "compose_dsl",
+      screen: AboutScreen,
+      title: {
+        zh: "关于服务卡片",
+        en: "About Service Card"
+      }
+    });
+  }
 
   return true;
 };

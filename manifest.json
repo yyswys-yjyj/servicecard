@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "toolpkg_id": "com.operit.servicecard",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "main": "dist/main.js",
   "author": [
     "yyswys-yjyj",
@@ -28,6 +28,21 @@
     {
       "key": "servicecard_logo",
       "path": "resources/logo.svg",
+      "mime": "image/svg+xml"
+    },
+    {
+      "key": "logoico",
+      "path": "resources/logo.ico",
+      "mime": "image/x-icon"
+    },
+    {
+      "key": "xclc",
+      "path": "resources/xclc.ico",
+      "mime": "image/x-icon"
+    },
+    {
+      "key": "post",
+      "path": "resources/post.svg",
       "mime": "image/svg+xml"
     }
   ]
